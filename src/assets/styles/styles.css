@@ -1,0 +1,9 @@
+/* Global Styles for Side Keyboard Configurator */
+@import './tokens.css';
+@import './base.css';
+
+/* Global Styles */
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+@tailwind variants;
