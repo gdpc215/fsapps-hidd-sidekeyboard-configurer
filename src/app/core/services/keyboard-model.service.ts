@@ -1,6 +1,6 @@
 import { Injectable } from '@angular/core';
 import { BehaviorSubject } from 'rxjs';
-// import { mapCodeToLogical, mapLogicalToLabel } from '../mappings/vendor-key-mapping';
+import { mapCodeToLogical, mapLogicalToLabel } from '../mappings/vendor-key-mapping';
 import { DEVICE_KEY_LABELS } from '../models/device-key-labels';
 import { DeviceKeyCode } from '../models/device-key.enum';
 import { DeviceInfoEvent, DeviceKey, DeviceState, HidPacket, KeyMapping } from '../types/protocol.types';
@@ -11,6 +11,8 @@ import { ProtocolService } from './protocol.service';
 export class KeyboardModelService {
   private state$ = new BehaviorSubject<DeviceState | null>(null);
   private keys: DeviceKey[] = [];
+  private actualKeyContents: any[] = [];
+
   private keymap: number[] = [];
   private keyMap = new Map<number, { code: DeviceKeyCode; label: string }>();
   private deviceInfo: DeviceInfoEvent | null = null;
@@ -78,7 +80,6 @@ export class KeyboardModelService {
       console.warn('Missing vendor keycode mappings for codes:', Array.from(missingCodes).map(c => '0x' + c.toString(16)));
     }
 
-    console.log(this.protocol.getCapturedPackets());
     console.log(this.keys);
   }
 
@@ -105,6 +106,59 @@ export class KeyboardModelService {
     return Array.from(this.keyMap.entries())
       .sort(([a], [b]) => a - b)
       .map(([index, value]) => ({ index, code: value.code, label: value.label }));
+  }
+
+  /**
+   * Build the "actual contents" array: manufacturer-preferred labels.
+   * This differs from `getKeyLayout()` which reflects packet entries (alleged keycodes).
+   * Here we prefer vendor-provided labels (from mapping layer) and include
+   * extra diagnostic fields to help reconcile mismatches.
+   * 
+   * Note: Manufacturer uses specific packet indices for physical buttons:
+   * - Buttons 0-9 (left cluster): packet indices 1, 3, 5, 7, 9, 11, 13, 15, 17, 19
+   * - Buttons 10-15 (right cluster around knobs): packet indices 72, 74, 76, 78, 80, 82
+   */
+  getActualKeyContents() {
+    // Map physical button IDs to their packet indices (from actual device data)
+    const physicalToPacketIndex = [
+      59, 61, 63, 65, 67,   // buttons 0-4 (top row left)
+      69, 71, 73, 75, 77,   // buttons 5-9 (bottom row left)
+      14399, 14401, 14403,           // buttons 10-12 (top row right)
+      14405, 14407, 14409            // buttons 13-15 (bottom row right)
+    ];
+
+    this.actualKeyContents = physicalToPacketIndex.map((packetIndex, physicalIndex) => {
+      const entry = this.keyMap.get(packetIndex);
+      if (!entry) {
+        return {
+          index: physicalIndex,
+          packetIndex,
+          rawCode: 0,
+          enumLabel: null,
+          logical: null,
+          vendorLabel: null,
+          displayLabel: `Not mapped`
+        };
+      }
+      
+      const code = entry.code as number;
+      const enumLabel = DEVICE_KEY_LABELS[entry.code as DeviceKeyCode];
+      const logical = mapCodeToLogical(code as number) ?? null;
+      const vendorLabel = logical ? (mapLogicalToLabel(logical) ?? null) : null;
+      const displayLabel = vendorLabel ?? enumLabel ?? entry.label ?? `Unknown (0x${code.toString(16)})`;
+      
+      return {
+        index: physicalIndex,        // Physical button index (0-15)
+        packetIndex,                 // Original packet index
+        rawCode: code,
+        enumLabel,
+        logical,
+        vendorLabel,
+        displayLabel
+      };
+    });
+
+    return this.actualKeyContents;
   }
 
 

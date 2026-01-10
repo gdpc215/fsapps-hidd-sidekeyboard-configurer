@@ -1,4 +1,5 @@
 import { Injectable, signal } from '@angular/core';
+import { vendorDevicesFilters } from '../constants/filters.constants';
 import { HidPacket } from '../types/protocol.types';
 
 @Injectable({ providedIn: 'root' })
@@ -16,7 +17,8 @@ export class HidDeviceService {
 
   async connect(): Promise<void> {
     const devices = await navigator.hid.requestDevice({
-      filters: [{ usagePage: 0xff00 }]
+      filters: vendorDevicesFilters
+      // filters: [{ usagePage: 0xff00 }]
     });
 
     if (!devices.length) {

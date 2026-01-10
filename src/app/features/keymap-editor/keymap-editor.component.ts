@@ -47,18 +47,39 @@ export class KeymapEditorComponent implements OnInit {
 
   mappings = new Map<number, any>();
   keyLabels = new Map<number, string>();
+  actualKeyContents: any[] = [];
+  isRefreshing = false;
 
   constructor(private keyboard: KeyboardModelService) { }
 
   ngOnInit() {
     this.keyboard.getState().subscribe((state: any) => {
-      // state is device state; rebuild label map from current DeviceKey model
-      const keys = this.keyboard.getKeys();
-      this.keyLabels.clear();
-      for (const k of keys) {
-        if (typeof k.index === 'number') this.keyLabels.set(k.index, k.label || '');
-      }
+      this.updateKeyLabels();
     });
+  }
+
+  private updateKeyLabels() {
+    // Get manufacturer-preferred key contents with full diagnostic info
+    this.actualKeyContents = this.keyboard.getActualKeyContents();
+    
+    // Rebuild label map for UI rendering
+    this.keyLabels.clear();
+    for (const k of this.actualKeyContents) {
+      if (typeof k.index === 'number') this.keyLabels.set(k.index, k.displayLabel || '');
+    }
+  }
+
+  async refreshDeviceData() {
+    this.isRefreshing = true;
+    try {
+      await this.keyboard.connect();
+      this.updateKeyLabels();
+      console.log('Device data refreshed successfully');
+    } catch (error) {
+      console.error('Failed to refresh device data:', error);
+    } finally {
+      this.isRefreshing = false;
+    }
   }
 
   getLabel(keyId: number): string {
