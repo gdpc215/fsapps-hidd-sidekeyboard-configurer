@@ -11,7 +11,7 @@ export const routes: Routes = [
     children: [
       { path: '', redirectTo: 'keys', pathMatch: 'full' },
       { path: 'keys', loadComponent: () => import('./features/keymap-editor/keymap-editor.component').then(m => m.KeymapEditorComponent) },
-      // { path: 'lighting', loadComponent: () => import('./features/lighting-editor/lighting-editor.component').then(m => m.LightingEditorComponent) },
+      { path: 'lighting', loadComponent: () => import('./features/lighting/lighting.component').then(m => m.LightingComponent) },
       // { path: 'apply', loadComponent: () => import('./features/apply-changes/apply-changes.component').then(m => m.ApplyChangesComponent) },
     ]
   },

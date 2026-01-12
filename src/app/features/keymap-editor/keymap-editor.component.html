@@ -1,13 +1,52 @@
 <div class="p-4">
+  <!-- Navigation Tabs -->
+  <div class="flex gap-2 mb-6 border-b border-gray-300">
+    <a 
+      routerLink="/config/keys" 
+      routerLinkActive="border-b-2 border-blue-600 text-blue-600"
+      class="px-4 py-2 font-medium hover:text-blue-600 transition-colors"
+    >
+      🎹 Key Mapping
+    </a>
+    <a 
+      routerLink="/config/lighting" 
+      routerLinkActive="border-b-2 border-blue-600 text-blue-600"
+      class="px-4 py-2 font-medium hover:text-blue-600 transition-colors"
+    >
+      💡 Lighting
+    </a>
+  </div>
+
   <div class="flex justify-between items-center mb-4">
     <h2 class="text-2xl font-semibold">Keymap Editor</h2>
-    <button 
-      (click)="refreshDeviceData()" 
-      [disabled]="isRefreshing"
-      class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
-    >
-      {{ isRefreshing ? 'Refreshing...' : 'Refresh Device Data' }}
-    </button>
+    <div class="flex gap-2">
+      <button 
+        (click)="refreshDeviceData()" 
+        [disabled]="isRefreshing"
+        class="px-4 py-2 bg-blue-600 text-white rounded hover:bg-blue-700 disabled:bg-gray-400 disabled:cursor-not-allowed"
+      >
+        {{ isRefreshing ? 'Refreshing...' : 'Refresh Device Data' }}
+      </button>
+    </div>
+  </div>
+
+  <!-- Profile Selector -->
+  <div class="mb-4">
+    <h3 class="text-sm font-medium text-gray-700 mb-2">Configuration Profile</h3>
+    <div class="flex gap-2">
+      <button
+        *ngFor="let profile of profiles"
+        (click)="switchToProfile(profile)"
+        [disabled]="isRefreshing"
+        [ngClass]="{
+          'bg-blue-600 text-white border-blue-700': profile === currentProfile,
+          'bg-gray-200 text-gray-700 border-gray-300 hover:bg-gray-300': profile !== currentProfile
+        }"
+        class="px-4 py-2 rounded border-2 transition-colors disabled:opacity-50 disabled:cursor-not-allowed"
+      >
+        Profile {{ profile + 1 }}
+      </button>
+    </div>
   </div>
 
   <div class="flex flex-col gap-6 items-start">

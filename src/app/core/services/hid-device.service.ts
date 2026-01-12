@@ -4,12 +4,13 @@ import { HidPacket } from '../types/protocol.types';
 
 @Injectable({ providedIn: 'root' })
 export class HidDeviceService {
-  private inputQueue: Uint8Array[] = [];
+  private inputQueue: { timestamp: number; data: Uint8Array }[] = [];
   private resolverQueue: ((data: Uint8Array) => void)[] = [];
   device!: HIDDevice;
   private packets: HidPacket[] = [];
 
   private doLog: boolean = false;
+  private readonly READ_TIMEOUT_MS = 200;
 
   isConnected = signal<boolean>(false);
 
@@ -48,7 +49,7 @@ export class HidDeviceService {
         if (this.resolverQueue.length) {
           this.resolverQueue.shift()!(data);
         } else {
-          this.inputQueue.push(data);
+          this.inputQueue.push({ timestamp: Date.now(), data });
         }
       }
     );
@@ -71,6 +72,10 @@ export class HidDeviceService {
       });
     } catch {}
 
+    // Clear resolver queue and old cached reports before sending
+    this.resolverQueue = [];
+    this.fastForwardCache(Date.now());
+
     await this.device.sendReport(0, new Uint8Array(Array.from(data)));
   }
 
@@ -80,13 +85,39 @@ export class HidDeviceService {
 
 
   async read(): Promise<Uint8Array> {
+    // Reset resolver queue to prevent callback buildup
+    this.resolverQueue = [];
+
     if (this.inputQueue.length) {
-      return this.inputQueue.shift()!;
+      return this.inputQueue.shift()!.data;
     }
 
-    return new Promise(resolve => {
-      this.resolverQueue.push(resolve);
-    });
+    // Race between actual data and timeout
+    const result = await Promise.race([
+      new Promise<Uint8Array>(resolve => {
+        this.resolverQueue.push(resolve);
+      }),
+      new Promise<Uint8Array>(resolve => {
+        setTimeout(() => resolve(new Uint8Array(0)), this.READ_TIMEOUT_MS);
+      })
+    ]);
+    
+    // Clear any dangling resolvers after timeout to prevent memory leaks
+    this.resolverQueue = [];
+    return result;
+  }
+
+  /**
+   * Discard cached reports older than the given timestamp
+   */
+  fastForwardCache(timestamp: number): void {
+    while (this.inputQueue.length > 0) {
+      if (this.inputQueue[0].timestamp < timestamp) {
+        this.inputQueue.shift();
+      } else {
+        break;
+      }
+    }
   }
 
   buildPacket(bytes: number[]): Uint8Array {

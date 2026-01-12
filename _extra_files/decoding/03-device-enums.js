@@ -51,6 +51,69 @@ export const HID_FILTER = {
   KEYBOARD_USAGE: 0,
 };
 
+export const DEVICE_FILTERS = [
+  // Vendor ID 13998 (0x36AE) - Various product IDs
+  { vendorId: 13998, productId: 61697, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13998, productId: 61696, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13998, productId: 61552, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13998, productId: 61545, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13998, productId: 61489, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13998, productId: 61505, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13998, productId: 61506, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13998, productId: 61507, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13998, productId: 61521, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13998, productId: 61473, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13998, productId: 61476, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  
+  // Vendor ID 1155 (0x0483) - STMicroelectronics
+  { vendorId: 1155, productId: 16, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  
+  // Other vendors
+  { vendorId: 28029, productId: 56572, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 26813, productId: 56572, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 28035, productId: 56453, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  
+  // Vendor ID 2070-2073 (0x0816-0x0819)
+  { vendorId: 2071, productId: 53642, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 2072, productId: 53642, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 2073, productId: 53642, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  
+  // More 0x0816 vendor devices
+  { vendorId: 2070, productId: 9325, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 2070, productId: 9326, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 2070, productId: 9327, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 2070, productId: 9328, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 2070, productId: 9329, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 2070, productId: 9330, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 2070, productId: 9331, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 2070, productId: 9332, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 2070, productId: 9333, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 2070, productId: 9334, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 2070, productId: 9335, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 2070, productId: 9336, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 2070, productId: 9337, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  
+  // Apple devices (Vendor ID 1452 = 0x05AC)
+  { vendorId: 1452, productId: 541, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 1452, productId: 591, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 1452, productId: 592, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 1452, productId: 542, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  
+  // Additional devices
+  { vendorId: 13742, productId: 592, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13742, productId: 593, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13742, productId: 594, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13742, productId: 595, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13742, productId: 596, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13742, productId: 597, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13742, productId: 598, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13742, productId: 599, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  { vendorId: 13742, productId: 600, usagePage: HID_FILTER.USAGE_PAGE, usage: HID_FILTER.USAGE },
+  
+  // Special case - keyboard usage page
+  { productId: 9, vendorId: 21862, usage: 0, usagePage: 1 },
+];
+
 // Command IDs for device communication
 export const Commands = {
   GET_CONFIG: 5,

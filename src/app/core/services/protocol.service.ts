@@ -17,12 +17,23 @@ import { HidDeviceService } from './hid-device.service';
 @Injectable({ providedIn: 'root' })
 export class ProtocolService {
   private packets: HidPacket[] = [];
+  private commandQueue: Array<{
+    resolve: (value: any) => void;
+    reject: (error: any) => void;
+    args: any[];
+  }> = [];
+  private isFlushing = false;
 
   constructor(private hid: HidDeviceService) { }
 
-  async initialize(): Promise<void> {
+  async initialize(profile: number = 0): Promise<void> {
     await this.hid.connect();
-    await this.runManufacturerReadSequence();
+    await this.runManufacturerReadSequence(profile);
+  }
+
+  async loadProfile(profile: number): Promise<void> {
+    this.packets = []; // Clear previous packets
+    await this.runManufacturerReadSequence(profile);
   }
 
   private recordIn(reportId: number, data: Uint8Array) {
@@ -37,8 +48,123 @@ export class ProtocolService {
     return this.packets;
   }
 
+  /* ---------------- COMMAND QUEUE ---------------- */
+  
+  /**
+   * Adds a timeout/delay to the command queue
+   */
+  async timeout(ms: number): Promise<void> {
+    return new Promise<void>((resolve, reject) => {
+      this.commandQueue.push({
+        resolve,
+        reject,
+        args: ['timeout', ms]
+      });
+      
+      if (!this.isFlushing) {
+        this.flushQueue();
+      }
+    });
+  }
+
+  /**
+   * Sends a command and waits for response (queued)
+   */
+  private async queuedSendAndRead(command: number, data: number[] = []): Promise<Uint8Array> {
+    return new Promise((resolve, reject) => {
+      this.commandQueue.push({
+        resolve,
+        reject,
+        args: ['sendread', command, data]
+      });
+      
+      if (!this.isFlushing) {
+        this.flushQueue();
+      }
+    });
+  }
+
+  /**
+   * Sends a command without waiting for response (queued)
+   */
+  private async queuedSend(command: number, data: number[] = []): Promise<void> {
+    return new Promise((resolve, reject) => {
+      this.commandQueue.push({
+        resolve,
+        reject,
+        args: ['send', command, data]
+      });
+      
+      if (!this.isFlushing) {
+        this.flushQueue();
+      }
+    });
+  }
+
+  /**
+   * Process the command queue sequentially
+   */
+  private async flushQueue(): Promise<void> {
+    if (this.isFlushing) {
+      return;
+    }
+
+    this.isFlushing = true;
+
+    while (this.commandQueue.length > 0) {
+      const cmd = this.commandQueue.shift()!;
+      const [mode, ...params] = cmd.args;
+
+      try {
+        if (mode === 'timeout') {
+          await new Promise(resolve => setTimeout(resolve, params[0]));
+          cmd.resolve(undefined);
+        } else if (mode === 'send') {
+          const [command, data] = params;
+          await this.executeSend(command, data);
+          cmd.resolve(undefined);
+        } else if (mode === 'sendread') {
+          const [command, data] = params;
+          const response = await this.executeSendAndRead(command, data);
+          cmd.resolve(response);
+        }
+      } catch (error) {
+        cmd.reject(error);
+      }
+    }
+
+    this.isFlushing = false;
+  }
+
+  /**
+   * Execute send without reading response
+   */
+  private async executeSend(command: number, data: number[]): Promise<void> {
+    const packet = this.hid.buildPacket([command, ...data]);
+    this.recordOut(1, packet);
+    await this.hid.send(packet);
+  }
+
+  /**
+   * Execute send and read response
+   */
+  private async executeSendAndRead(command: number, data: number[]): Promise<Uint8Array> {
+    const packet = this.hid.buildPacket([command, ...data]);
+    this.recordOut(1, packet);
+    await this.hid.send(packet);
+    const response = await this.hid.read();
+    
+    // Check if timeout occurred (empty response)
+    if (response.length === 0) {
+      throw new Error(`Read timeout - device did not respond to command 0x${command.toString(16)}`);
+    }
+    
+    this.recordIn(2, response);
+    return response;
+  }
+
   /* ---------------- READ ---------------- */
-  private async runManufacturerReadSequence(): Promise<void> {
+  private async runManufacturerReadSequence(profile: number = 0): Promise<void> {
     // 1. Begin session
     await this.sendCmd([0x06, 0x05, 0x00, 0x00]);
 
@@ -46,9 +172,9 @@ export class ProtocolService {
     await this.sendCmd([0x06, 0x0a, 0x00, 0x00]);
     await this.readResponse();
 
-    // 3. Read keymap blocks
+    // 3. Read keymap blocks for specific profile
     for (let offset = 0; offset < 0x500; offset += 0x38) {
-      await this.sendCmd([0x06, 0x08, 0x3a, offset & 0xff, offset >> 8]);
+      await this.sendCmd([0x06, 0x08, 0x3a, offset & 0xff, offset >> 8, 0x00, profile]);
       await this.readResponse();
     }
 
@@ -140,11 +266,80 @@ export class ProtocolService {
     });
   }
 
+  /* ---------------- PROTOCOL COMMANDS ---------------- */
+
+  /**
+   * Get key layout bytes from device
+   */
+  async getKeyLayoutBytes(data: number[]): Promise<Uint8Array> {
+    return await this.queuedSendAndRead(0x06, data);
+  }
+
+  /**
+   * Set key macro bytes on device
+   */
+  async setKeyMacroBytes(data: number[]): Promise<void> {
+    await this.queuedSendAndRead(0x06, data);
+  }
+
+  /**
+   * Get RGB bytes from device
+   */
+  async getKeyRGBBytes(data: number[]): Promise<Uint8Array> {
+    return await this.queuedSendAndRead(0x06, data);
+  }
+
+  /**
+   * Set RGB bytes on device
+   */
+  async setKeyRGBBytes(data: number[]): Promise<void> {
+    await this.queuedSendAndRead(0x06, data);
+  }
+
+  /**
+   * Get macro bytes from device
+   */
+  async getMacroBytes(data: number[]): Promise<Uint8Array> {
+    return await this.queuedSendAndRead(0x06, data);
+  }
+
+  /**
+   * Get device data (general command)
+   */
+  async getDeviceData(command: number, data: number[] = []): Promise<Uint8Array> {
+    return await this.queuedSendAndRead(command, data);
+  }
+
+  /**
+   * Send device data (general command)
+   */
+  async sendDeviceData(command: number, data: number[] = []): Promise<Uint8Array> {
+    return await this.queuedSendAndRead(command, data);
+  }
+
+  /**
+   * Restore factory settings
+   */
+  async restoreFactorySettings(): Promise<void> {
+    await this.queuedSendAndRead(0x06, [15, 255]);
+  }
+
+  /**
+   * Enter IAP mode for firmware updates
+   */
+  async goToIAP(): Promise<{ isSuccess: boolean; data: Uint8Array }> {
+    const response = await this.queuedSendAndRead(90, [160]);
+    return {
+      isSuccess: response[2] === 255,
+      data: response
+    };
+  }
+
   /* ---------------- WRITE ---------------- */
 
   async setKeyMapping(k: KeyMapping) {
-    await this.sendCmd([
-      0x06, 0x10, 0x07,
+    await this.queuedSendAndRead(0x06, [
+      0x10, 0x07,
       k.keyIndex,
       k.type === 'keyboard' ? 0x20 : 0x30,
       k.usage & 0xff,
@@ -155,11 +350,11 @@ export class ProtocolService {
 
   async setLightingMode(mode: LightingConfig['mode']) {
     const map = { off: 0, static: 1, breath: 2, custom: 5 };
-    await this.sendCmd([0x06, 0x16, map[mode]]);
+    await this.queuedSendAndRead(0x06, [0x16, map[mode]]);
   }
 
   async setKeyRgb(keyIndex: number, r: number, g: number, b: number) {
-    await this.sendCmd([0x06, 0x14, keyIndex, 0x00, 0x00, r, g, b]);
+    await this.queuedSendAndRead(0x06, [0x14, keyIndex, 0x00, 0x00, r, g, b]);
   }
 
   private async sendCmd(bytes: number[]) {
@@ -196,7 +391,7 @@ export class ProtocolService {
       }
 
       case 0x07: {
-        const offset = (d[2] ?? 0) | ((d[3] ?? 0) << 8);
+        const byteOffset = (d[2] ?? 0) | ((d[3] ?? 0) << 8);
         const entries: number[] = [];
         for (let i = 8; i + 1 < d.length; i += 2) {
           entries.push(d[i] | (d[i + 1] << 8));
@@ -205,7 +400,7 @@ export class ProtocolService {
           command: cmd,
           raw: d,
           type: 'keymap-chunk',
-          offset,
+          offset: byteOffset,  // Keep byte offset for reference
           entries
         };
         return ev;
@@ -221,16 +416,18 @@ export class ProtocolService {
   /**
    * Parse a raw keymap packet into typed key entries (index, code, label).
    * This is the translation boundary where raw bytes become domain data.
+   * @param packet - The raw HID packet data
+   * @param byteOffset - The byte offset from the device response (will be divided by 2 to get key index)
    */
-  parseKeymapPacket(packet: Uint8Array, baseIndex: number) {
+  parseKeymapPacket(packet: Uint8Array, byteOffset: number) {
     const keys: {
       index: number;
       code: DeviceKeyCode;
       label: string;
     }[] = [];
 
-    let ptr = 8; // first key entry
-    let keyIndex = baseIndex;
+    let ptr = 8; // first key entry starts at byte 8
+    let keyIndex = byteOffset / 2; // Convert byte offset to key index (each key is 2 bytes)
 
     while (ptr + 1 < packet.length) {
       const code = packet[ptr] | (packet[ptr + 1] << 8);
